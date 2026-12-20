@@ -6,6 +6,7 @@ import dk.aau.cs.model.CPN.ColorType;
 import dk.aau.cs.model.CPN.ProductType;
 import dk.aau.cs.model.tapn.*;
 import dk.aau.cs.pddl.expression.*;
+import dk.aau.cs.verification.QueryType;
 import net.tapaal.gui.petrinet.TAPNLens;
 import net.tapaal.gui.petrinet.Template;
 import net.tapaal.gui.petrinet.verification.TAPNQuery;
@@ -18,9 +19,9 @@ public class Model {
     private ArrayList<Extension> extensions = new ArrayList<>();
     private HashMap<String, UserType> types = new HashMap<>();
     private HashMap<String, FunctionSignature> functions = new HashMap<>();
-    private HashMap<String, Predicate> predicates = new HashMap<>();
+    private ArrayList<IExpression> predicates = new ArrayList<>();
     private HashMap<String, ActionSchema> actionSchemas = new HashMap<>();
-
+    private HashMap<String, QueryParser> queries = new HashMap<>();
 
     public String getName() {
         return name;
@@ -58,11 +59,15 @@ public class Model {
     }
 
 
-    public HashMap<String, Predicate> getPredicates() {
+    public ArrayList<IExpression> getPredicates() {
         return predicates;
     }
 
-    public void setPredicates(HashMap<String, Predicate> predicates) {
+    public void appendPredicates(ArrayList<IExpression> predicates) {
+        this.predicates.addAll(predicates);
+    }
+
+    public void setPredicates(ArrayList<IExpression> predicates) {
         this.predicates = predicates;
     }
 
@@ -74,14 +79,36 @@ public class Model {
         this.actionSchemas = actionSchemas;
     }
 
+    public HashMap<String, QueryParser> getQueries() {
+        return this.queries;
+    }
     private PlaceWeights state;
 
     public PlaceWeights getState() {
         return state;
     }
 
-    public Model() { }
+    public Model() {}
 
+    public Model(LoadedModel petriNet) {
+        parse(
+            petriNet.network(),
+            petriNet.templates(),
+            petriNet.queries(),
+            petriNet.network().constants(),
+            petriNet.getLens()
+        );
+    }
+
+    public Model(LoadedModel petriNet, Iterable<TAPNQuery> queries) {
+        parse(
+            petriNet.network(),
+            petriNet.templates(),
+            queries,
+            petriNet.network().constants(),
+            petriNet.getLens()
+        );
+    }
 
     //region Parse from CPN
 
@@ -92,12 +119,20 @@ public class Model {
         Iterable<Constant> constants,
         TAPNLens lens
     ) {
-        this.parseName(network);
+        TimedArcPetriNet firstNet = network.allTemplates().get(0);
+
+        this.parseName(firstNet);
         this.parseExtensions();
         this.parseTypes(network);
-        this.parseFunctions(network);
+        this.appendPredicates(this.createGetIntPredicates(network));
+        this.appendPredicates(this.createSiblingPredicates(network));
+        this.parseFunctions(firstNet);
         this.parseActionSchemas(network.allTemplates().get(0));
-        state = this.parseInitialState(network.allTemplates().get(0));
+
+        state = this.parseInitialState(firstNet);
+
+
+        this.parseQueries(firstNet, queries);
     }
 
     public void parse(LoadedModel ptModel) {
@@ -110,8 +145,8 @@ public class Model {
         );
     }
 
-    private void parseName(TimedArcPetriNetNetwork network) {
-        this.name = network.allTemplates().get(0).name();
+    private void parseName(TimedArcPetriNet net) {
+        this.name = net.name();
     }
 
     private void parseExtensions() {
@@ -132,8 +167,8 @@ public class Model {
     private void makeParameters() {
 
     }
-    private void parseFunctions(TimedArcPetriNetNetwork network) {
-        for (TimedPlace place : network.allTemplates().get(0).places()) {
+    private void parseFunctions(TimedArcPetriNet net) {
+        for (TimedPlace place : net.places()) {
 
             // Parameters
             ArrayList<Parameter> parameters = new ArrayList<>();
@@ -172,29 +207,56 @@ public class Model {
 
 
         return actionSchema;
-        // Place x Color x (out - in)
-//        HashMap<Place, HashMap<Color, Integer>> effects = new HashMap<>();
-//
-//        List<TimedInputArc> inArcs = transition.getInputArcs();
-//        List<TimedOutputArc> outArcs = transition.getOutputArcs();
-//
-//        for(var arc: inArcs) {
-//            var exp = arc.getArcExpression();
-//            System.out.println(exp.toString());
-//        }
-//
-//
-//
-//        // Parameters = distinct places in arcs
-//
-//        // Pre = in arcs
-//
-//        // Effects = outArcs - inArcs
-//
-//        Function func = new Function(transition.name());
-//
-//
-//        return actionSchema;
+    }
+
+    public ArrayList<IExpression> createGetIntPredicates(TimedArcPetriNetNetwork network) {
+        ArrayList<IExpression> predicates = new ArrayList<>();
+
+        for (ColorType colorType : network.colorTypes()) {
+            if(colorType instanceof ProductType)
+                continue;
+
+            int i=0;
+            for(Color c: colorType) {
+                predicates.add(new Expression_Compare(
+                    new Expression_ToInt(c),
+                    Expression_Compare.ComparisonTypes.eq,
+                    new Expression_IntegerLiteral(i)
+                ));
+                i++;
+            }
+        }
+
+        return predicates;
+    }
+
+    public ArrayList<IExpression> createSiblingPredicates(TimedArcPetriNetNetwork network) {
+        ArrayList<IExpression> predicates = new ArrayList<>();
+
+        for (ColorType colorType : network.colorTypes()) {
+            if(colorType instanceof ProductType)
+                continue;
+
+            var colorIter = colorType.iterator();
+            var firstColor = colorIter.next();
+            var prevColor = firstColor;
+
+            while(colorIter.hasNext()) {
+                var nextColor = colorIter.next();
+
+                predicates.add(new Expression_Predicate_IsPredecessor(prevColor, nextColor));
+                predicates.add(new Expression_Predicate_IsSuccessor(nextColor, prevColor));
+
+                prevColor = nextColor;
+            }
+
+            // Link first and last color
+            predicates.add(new Expression_Predicate_IsPredecessor(prevColor, firstColor));
+            predicates.add(new Expression_Predicate_IsSuccessor(firstColor, prevColor));
+
+        }
+
+        return predicates;
     }
 
     public PlaceWeights parseInitialState(TimedArcPetriNet petriNet) {
@@ -204,7 +266,7 @@ public class Model {
         for (TimedPlace place : petriNet.places()) {
             Weights weights = new Weights();
 
-            var allPossibleColors = getAllPossibleColors(place);
+            var allPossibleColors = util.getAllPossibleColors(place);
             for(ArrayList<Color> colors : allPossibleColors) {
                 var valueList = colors.stream().map(Expression_ColorLiteral::new).collect(Collectors.toCollection(ArrayList<IExpression_Value>::new));
                 weights.put(valueList, 0);
@@ -212,8 +274,12 @@ public class Model {
 
             Map<TimedToken, Long> marking = place.tokens().stream().collect(Collectors.groupingBy(e -> e, Collectors.counting()));
             for(var entry: marking.entrySet()) {
-                var colors = entry.getKey().color().getTuple();
-                var weight = entry.getValue().intValue();
+                TimedToken token = entry.getKey();
+                var color = token.getColor();
+                int weight = entry.getValue().intValue();
+                var colors = color.getTuple();
+                if(colors == null)
+                    colors = new Vector<>() {{ add(color); }};
 
                 var valueList = colors.stream().map(Expression_ColorLiteral::new).collect(Collectors.toCollection(ArrayList<IExpression_Value>::new));
                 weights.put(valueList, weight);
@@ -228,29 +294,25 @@ public class Model {
 
 
 
-//    private Color toProductColor(ColorType type, Iterable<Color> colors) {
-//        Vector<Color> colorVector = new Vector<>();
-//        colors.forEach(colorVector::add);
-//
-//        Color color = new Color(type, 0, colorVector);
-//        return color;
-//    }
+    private void parseQueries(TimedArcPetriNet net, Iterable<TAPNQuery> queries) {
+        int queryIndex = 1;
+        for(var query: queries) {
+            queryIndex++;
+            if(query.getCategory().name() != "CTL")
+                continue;
 
-    private ArrayList<ArrayList<Color>> getAllPossibleColors(TimedPlace place) {
-        return getAllPossibleColors(place.getColorType());
-    }
-    private ArrayList<ArrayList<Color>> getAllPossibleColors(ColorType type) {
-        if(type.isProductColorType()) {
-            ArrayList<Iterable<Color>> subtypes = new ArrayList<>() {{
-                addAll(type.getProductColorTypes());
-            }};
+            if(!query.queryType().equals(QueryType.EF))
+                continue;
 
-            return util.cartesian(subtypes);
-        }
-        else {
-            return util.cartesian(new ArrayList<Iterable<Color>>() {{
-                add(type);
-            }});
+            try {
+                var parser = new QueryParser(net, queryIndex);
+                parser.parseQuery(query);
+                this.queries.put(query.getName(), parser);
+
+            }
+            catch(UnhandledExpressionType e) {
+                continue;
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import dk.aau.cs.model.tapn.TimedPlace;
 import dk.aau.cs.pddl.expression.*;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 
 public class PddlStringifier {
     private Model model;
@@ -22,21 +23,40 @@ public class PddlStringifier {
         sb.append(String.format("(define (domain %s)\n", model.getName()));
         sb.append(this.buildExtensions());
         sb.append(this.buildTypes());
+        sb.append(this.buildConstants());
+        sb.append(this.buildPredicateDefinitions());
         sb.append(this.buildFunctions());
         sb.append(this.buildActions());
         sb.append(")");
-        sb.append("\n").append(buildTask());
+        sb.append("\n");
         return sb;
     }
 
-    public StringBuilder buildTask() {
-        StringBuilder sb = new StringBuilder();
-        sb.append(String.format("(define (problem %s_problem)\n", model.getName()));
-        sb.append(String.format("\t(:domain %s)\n", model.getName()));
-        sb.append(this.buildObjects());
-        sb.append(this.buildInitialState());
-        sb.append(")");
-        return sb;
+    public HashMap<String, StringBuilder> buildTasks() {
+
+        StringBuilder commonStartSb = new StringBuilder();
+        commonStartSb.append(String.format("(define (problem %s_problem)\n", model.getName()));
+        commonStartSb.append(String.format("\t(:domain %s)\n", model.getName()));
+        commonStartSb.append(this.buildObjects());
+        commonStartSb.append(this.buildInitialState());
+        commonStartSb.append("\t(:goal \n");
+
+        String commonStart = commonStartSb.toString();
+
+        HashMap<String, StringBuilder> taskStrings = new HashMap<>();
+        for(var entry: this.model.getQueries().entrySet()) {
+            String taskName = entry.getKey();
+            QueryParser parser = entry.getValue();
+
+            var sb = new StringBuilder(commonStart);
+            sb.append("\t\t").append(parser.expression.toString());
+            sb.append("\n\t)\n");
+            sb.append(")");
+
+            taskStrings.put(taskName, sb);
+        }
+
+        return taskStrings;
     }
 
     public StringBuilder buildExtensions() {
@@ -56,13 +76,31 @@ public class PddlStringifier {
 
         sb.append("\t(:types\n");
         for(UserType type : model.getTypes().values()) {
-            sb.append(String.format("\t\t:%s\n", type.getName()));
+            sb.append(String.format("\t\t%s\n", type.getName()));
         }
         sb.append("\t)\n");
 
         return sb;
     }
 
+    public StringBuilder buildPredicateDefinitions() {
+        StringBuilder sb = new StringBuilder();
+
+        sb.append("\t(:predicates\n");
+        sb.append("\t\t(isPredecessor ?x ?xPred)\n");
+        sb.append("\t\t(isSuccessor ?x ?xSucc)\n");
+        sb.append("\t)\n");
+
+        return sb;
+    }
+
+    public StringBuilder buildInitialPredicates() {
+        var sb = new StringBuilder();
+        for(var pred: this.model.getPredicates()) {
+            sb.append("\n\t\t").append(pred);
+        }
+        return sb;
+    }
     public StringBuilder buildFunctions() {
         StringBuilder sb = new StringBuilder();
 
@@ -108,11 +146,12 @@ public class PddlStringifier {
 
         sb.append("\t(:action ").append(actionSchema.getName()).append("\n");
 
-        sb.append("\t\t:parameters").append(buildParameters(actionSchema.getParameters().values())).append("\n");
+        sb.append("\t\t:parameters (").append(buildParameters(actionSchema.getParameters().values())).append(")\n");
 
-        sb.append("\t\t:precondition ").append(actionSchema.getPrecondition().toString()).append("\n");
+        if(actionSchema.hasPrecondition())
+            sb.append("\t\t:precondition ").append(actionSchema.getPrecondition().toString()).append("\n");
 
-        sb.append("\t\t:effects ").append(actionSchema.getEffects().toString()).append("\n");
+        sb.append("\t\t:effect ").append(actionSchema.getEffects().toString()).append("\n");
 
         sb.append("\t)\n");
 
@@ -128,6 +167,8 @@ public class PddlStringifier {
 
         sb.append("\t(:init ");
 
+        sb.append(this.buildInitialPredicates());
+
 
         for(var placeWeightEntry : placeWeights.entrySet()) {
             TimedPlace place = placeWeightEntry.getKey();
@@ -136,7 +177,7 @@ public class PddlStringifier {
                 int weight = weightEntry.getValue();
 
                 var funcExp = new Expression_FunctionValue(place.name(), colors);
-                var assignment = new Expression_FunctionEq(funcExp, new Expression_IntegerLiteral(weight));
+                var assignment = new Expression_FunctionAssign(funcExp, new Expression_IntegerLiteral(weight));
 
                 sb.append("\n\t\t").append(assignment);
             }
@@ -147,17 +188,30 @@ public class PddlStringifier {
         return sb;
     }
 
-    public StringBuilder buildObjects() {
+    public StringBuilder buildConstants() {
         StringBuilder sb = new StringBuilder();
-        sb.append("\t(:objects");
+        sb.append("\t(:constants");
         for(var e: this.model.getTypes().entrySet()) {
             UserType type = e.getValue();
             sb.append("\n\t\t");
             type.getObjectNames().forEach(o -> {
-                sb.append(o).append(" ");
+
+                String objName = o;
+                if(objName == "dot")
+                    objName = "dot_obj";
+
+                sb.append(objName).append(" ");
             });
             sb.append("- ").append(type.getName());
         }
+        sb.append("\n\t)\n");
+
+        return sb;
+    }
+
+    public StringBuilder buildObjects() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("\t(:objects");
         sb.append("\n\t)\n");
 
         return sb;

@@ -6,10 +6,10 @@ import java.util.ArrayList;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public class Expression_And extends BaseExpression implements IExpression {
+public class Expression_And extends BaseExpressionNAry implements IExpression {
 
-    public Expression_And() {
-
+    public Expression_And(IExpression... params) {
+        super(params);
     }
 
     @Override
@@ -17,13 +17,9 @@ public class Expression_And extends BaseExpression implements IExpression {
         return "and";
     }
 
-//    @Override
-//    public String toString() {
-//        return "Cheesy Expression_And";
-//    }
-
     @Override
     public String toString() {
-        return super.toString();
+        return super.toString("\n\t\t\t");
     }
+
 }

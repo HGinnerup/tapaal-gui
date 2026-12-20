@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="300" viewBox="0 0 860 300" font-family="DejaVu Sans, Arial, sans-serif">
+  <rect width="860" height="300" fill="#ffffff"/>
+  <text x="170" y="30" font-size="16" font-weight="bold" text-anchor="middle" fill="#222">Coloured Petri net (TAPAAL)</text>
+  <text x="640" y="30" font-size="16" font-weight="bold" text-anchor="middle" fill="#222">Lifted, numeric PDDL action</text>
+  <defs>
+    <marker id="a" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+  </defs>
+  <!-- net -->
+  <circle cx="60" cy="150" r="30" fill="#eef4fb" stroke="#333" stroke-width="2"/>
+  <text x="60" y="200" font-size="13" text-anchor="middle" fill="#222">voting</text>
+  <text x="60" y="216" font-size="12" text-anchor="middle" fill="#555">: Voters</text>
+  <rect x="155" y="125" width="30" height="50" fill="#333"/>
+  <text x="170" y="200" font-size="13" text-anchor="middle" fill="#222">yes</text>
+  <circle cx="280" cy="150" r="30" fill="#eef4fb" stroke="#333" stroke-width="2"/>
+  <text x="280" y="200" font-size="13" text-anchor="middle" fill="#222">voted_yes</text>
+  <text x="280" y="216" font-size="12" text-anchor="middle" fill="#555">: Voters</text>
+  <line x1="90" y1="150" x2="153" y2="150" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+  <text x="120" y="142" font-size="13" text-anchor="middle" fill="#222">v</text>
+  <line x1="187" y1="150" x2="248" y2="150" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+  <text x="218" y="142" font-size="13" text-anchor="middle" fill="#222">v</text>
+  <text x="170" y="255" font-size="12" text-anchor="middle" fill="#555">Voters = {Voters1 … Voters10}, variable v : Voters</text>
+  <!-- arrow -->
+  <line x1="345" y1="150" x2="420" y2="150" stroke="#2b6cb0" stroke-width="3" marker-end="url(#a)"/>
+  <text x="382" y="138" font-size="12" text-anchor="middle" fill="#2b6cb0">translate</text>
+  <!-- pddl -->
+  <rect x="430" y="55" width="410" height="200" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+  <g xml:space="preserve" font-family="DejaVu Sans Mono, Consolas, monospace" font-size="13" fill="#24292f">
+    <text x="445" y="85">(:action yes</text>
+    <text x="445" y="107">  :parameters ( ?v - Voters)</text>
+    <text x="445" y="129">  :precondition (and</text>
+    <text x="445" y="151">    (&gt;= (voting ?v) 1))</text>
+    <text x="445" y="173">  :effect (and</text>
+    <text x="445" y="195">    (increase (voted_yes ?v) 1)</text>
+    <text x="445" y="217">    (decrease (voting ?v) 1))</text>
+    <text x="445" y="239">)</text>
+  </g>
+  <text x="432" y="280" font-size="12" fill="#555">One action per transition; its colour variable becomes ?v.</text>
+</svg>

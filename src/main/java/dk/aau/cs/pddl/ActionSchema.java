@@ -9,10 +9,12 @@ import dk.aau.cs.pddl.expression.*;
 
 import java.util.*;
 
+import static dk.aau.cs.pddl.util.getAllPossibleColors;
+
 public class ActionSchema {
     private String name;
     private HashMap<String, Parameter> parameters = new HashMap<>();
-    private Expression_And precondition;
+    private Expression_And precondition = new Expression_And();
     private Expression_And effects;
 
     public String getName() {
@@ -24,6 +26,10 @@ public class ActionSchema {
     }
 
 
+    public boolean hasPrecondition() {
+        return this.precondition.getClass() != Expression_And.class
+            || !this.precondition.getParameters().isEmpty();
+    }
     public IExpression getPrecondition() {
         return precondition;
     }
@@ -42,7 +48,17 @@ public class ActionSchema {
     private void parseTransition(TimedTransition transition) {
         this.name = transition.name();
         parseParameters(transition);
-        this.precondition = generatePrecondition(transition);
+
+        GuardExpression guard = transition.getGuard();
+        if(guard != null) {
+            parseParameters(guard);
+            this.precondition.addParameter(this.parseGuard(guard));
+        }
+
+        for(var param: generatePrecondition((transition)).getParameters()) {
+            this.precondition.addParameter(param);
+        }
+
         this.effects = generateEffects(transition);
     }
 
@@ -52,6 +68,10 @@ public class ActionSchema {
 
         if (expType.equals(NumberOfExpression.class)) {
             parseParameters((NumberOfExpression) expression);
+        } else if (expType.equals(PredecessorExpression.class)) {
+            parseParameters((PredecessorExpression) expression);
+        } else if (expType.equals(SuccessorExpression.class)) {
+            parseParameters((SuccessorExpression) expression);
         } else if (expType.equals(AddExpression.class)) {
             parseParameters((AddExpression) expression);
         } else if (expType.equals(TupleExpression.class)) {
@@ -64,6 +84,24 @@ public class ActionSchema {
             return;
         } else if (expType.equals(AllExpression.class)) {
             return;
+        } else if(expType == AndExpression.class) { // Guard exps
+            parseParameters((AndExpression) expression);
+        } else if(expType == NotExpression.class) {
+            parseParameters((NotExpression) expression);
+        } else if(expType == OrExpression.class) {
+            parseParameters((OrExpression) expression);
+        } else if (expType == EqualityExpression.class) {
+            parseParameters((EqualityExpression) expression);
+        } else if (expType == GreaterThanEqExpression.class) {
+            parseParameters((GreaterThanEqExpression) expression);
+        } else if (expType == GreaterThanExpression.class) {
+            parseParameters((GreaterThanExpression) expression);
+        } else if (expType == InequalityExpression.class) {
+            parseParameters((InequalityExpression) expression);
+        } else if (expType == LessThanEqExpression.class) {
+            parseParameters((LessThanEqExpression) expression);
+        } else if (expType == LessThanExpression.class) {
+            parseParameters((LessThanExpression) expression);
         } else {
             throw new RuntimeException("Unhandled expression type: " + expType.getName());
         }
@@ -101,6 +139,36 @@ public class ActionSchema {
         }
     }
 
+    private void parseParameters(PredecessorExpression expression) {
+        var param = expression.getBottomColorExpression();
+        var variable = (VariableExpression)param;
+        this.parseParameters(variable);
+
+        var stored_param = this.parameters.get(variable.getVariable().getName());
+        var predecessor_param = new Parameter(Expression_Predecessor.getName(stored_param), stored_param.getType());
+
+        if(!this.parameters.containsKey(predecessor_param.getName())) {
+            this.parameters.put(predecessor_param.getName(), predecessor_param);
+            this.precondition.addParameter(new Expression_Predicate_IsPredecessor(stored_param, predecessor_param));
+        }
+
+    }
+
+    private void parseParameters(SuccessorExpression expression) {
+        var param = expression.getBottomColorExpression();
+        var variable = (VariableExpression)param;
+        this.parseParameters(variable);
+
+        var stored_param = this.parameters.get(variable.getVariable().getName());
+        var successor_param = new Parameter(Expression_Successor.getName(stored_param), stored_param.getType());
+
+        if(!this.parameters.containsKey(successor_param.getName())) {
+            this.parameters.put(successor_param.getName(), successor_param);
+            this.precondition.addParameter(new Expression_Predicate_IsSuccessor(stored_param, successor_param));
+        }
+
+    }
+
     private void parseParameters(VariableExpression expression) {
         var variable = expression.getVariable();
         var name = variable.getName();
@@ -112,8 +180,121 @@ public class ActionSchema {
         }
     }
 
+    //region parse parameters in guard
+
+    public void parseParameters(AndExpression guardExp) {
+        parseParameters(guardExp.getLeftExpression());
+        parseParameters(guardExp.getRightExpression());
+    }
+
+    public void parseParameters(NotExpression guardExp) {
+        parseParameters(guardExp.getExpression());
+    }
+
+    public void parseParameters(OrExpression guardExp) {
+        parseParameters(guardExp.getLeftExpression());
+        parseParameters(guardExp.getRightExpression());
+    }
+
+    public void parseParameters(EqualityExpression guardExp) {
+        parseParameters(guardExp.getLeftExpression());
+        parseParameters(guardExp.getRightExpression());
+    }
+
+    public void parseParameters(GreaterThanEqExpression guardExp) {
+        parseParameters(guardExp.getLeftExpression());
+        parseParameters(guardExp.getRightExpression());
+    }
+
+    public void parseParameters(GreaterThanExpression guardExp) {
+        parseParameters(guardExp.getLeftExpression());
+        parseParameters(guardExp.getRightExpression());
+    }
+
+    public void parseParameters(InequalityExpression guardExp) {
+        parseParameters(guardExp.getLeftExpression());
+        parseParameters(guardExp.getRightExpression());
+    }
+
+    public void parseParameters(LessThanEqExpression guardExp) {
+        parseParameters(guardExp.getLeftExpression());
+        parseParameters(guardExp.getRightExpression());
+    }
+
+    public void parseParameters(LessThanExpression guardExp) {
+        parseParameters(guardExp.getLeftExpression());
+        parseParameters(guardExp.getRightExpression());
+    }
+
+
     //endregion
 
+    //endregion
+
+
+    //region parseGuard
+    public IExpression parseGuard(GuardExpression guardExp) {
+        var type = guardExp.getClass();
+
+        if(type == AndExpression.class) {
+            return parseGuard((AndExpression) guardExp);
+        } else if(type == NotExpression.class) {
+            return parseGuard((NotExpression) guardExp);
+        } else if(type == OrExpression.class) {
+            return parseGuard((OrExpression) guardExp);
+        } else if (type == EqualityExpression.class) {
+            return parseGuardComparison((LeftRightGuardExpression) guardExp, Expression_Compare.ComparisonTypes.eq);
+        } else if (type == GreaterThanEqExpression.class) {
+            return parseGuardComparison((LeftRightGuardExpression) guardExp, Expression_Compare.ComparisonTypes.gteq);
+        } else if (type == GreaterThanExpression.class) {
+            return parseGuardComparison((LeftRightGuardExpression) guardExp, Expression_Compare.ComparisonTypes.gt);
+        } else if (type == InequalityExpression.class) {
+            return parseGuardComparison((LeftRightGuardExpression) guardExp, Expression_Compare.ComparisonTypes.neq);
+        } else if (type == LessThanEqExpression.class) {
+            return parseGuardComparison((LeftRightGuardExpression) guardExp, Expression_Compare.ComparisonTypes.lteq);
+        } else if (type == LessThanExpression.class) {
+            return parseGuardComparison((LeftRightGuardExpression) guardExp, Expression_Compare.ComparisonTypes.lt);
+        } else {
+            throw new RuntimeException("Unhandled guard expression type: " + type + ": `" + guardExp + "`");
+        }
+    }
+
+    public IExpression parseGuard(AndExpression guardExp) {
+        var left = parseGuard(guardExp.getLeftExpression());
+        var right = parseGuard(guardExp.getRightExpression());
+
+        return new Expression_And(left, right);
+    }
+
+    public IExpression parseGuard(NotExpression guardExp) {
+        var exp = parseGuard(guardExp.getExpression());
+
+        return new Expression_Not(exp);
+    }
+
+    public IExpression parseGuard(OrExpression guardExp) {
+        var left = parseGuard(guardExp.getLeftExpression());
+        var right = parseGuard(guardExp.getRightExpression());
+
+        return new Expression_Or(left, right);
+    }
+
+    //region Compare
+    private IExpression_Value parseGuard(ColorExpression value) {
+        var parsedValue = parseColorToValues(value).get(0).get(0);
+
+        return new Expression_ToInt(parsedValue);
+    }
+
+    public IExpression parseGuardComparison(LeftRightGuardExpression guardExp, Expression_Compare.ComparisonTypes compType) {
+        var left = parseGuard(guardExp.getLeftExpression());
+        var right = parseGuard(guardExp.getRightExpression());
+
+        return Expression_Compare.Make_Comparison(left, compType, right);
+    }
+    //endregion
+
+    //endregion
 
     private Expression_And generatePrecondition(TimedTransition transition) {
         PlaceWeights placeWeights = parseTransitionPreset(transition);
@@ -269,15 +450,18 @@ public class ActionSchema {
     }
 
 
-    private ArrayList<IExpression_Value> parseColorToValues(AllExpression expression) {
-        ArrayList<IExpression_Value> values = new ArrayList<>();
-        var colors = expression.getSort().getColors();
+    private ArrayList<ArrayList<IExpression_Value>> parseColorToValues(AllExpression expression) {
 
-        for(var c: colors) {
-            values.add(new Expression_ColorLiteral(c));
+        ArrayList<ArrayList<IExpression_Value>> allColors = new ArrayList<>();
+        for(var colorProduct: getAllPossibleColors(expression.getSort())) {
+            ArrayList<IExpression_Value>  returnProduct = new ArrayList<>();
+            for(var atom: colorProduct) {
+                returnProduct.add(new Expression_ColorLiteral(atom));
+            }
+            allColors.add(returnProduct);
         }
 
-        return values;
+        return allColors;
     }
 
 
@@ -290,6 +474,10 @@ public class ActionSchema {
 
             if (eClass.equals(VariableExpression.class)) {
                 values.add(squeeze(parseColorToValues((VariableExpression) e)));
+            } else if (eClass.equals(PredecessorExpression.class)) {
+                values.add(squeeze(parseColorToValues((PredecessorExpression) e)));
+            } else if (eClass.equals(SuccessorExpression.class)) {
+                values.add(squeeze(parseColorToValues((SuccessorExpression) e)));
             } else if (eClass.equals(UserOperatorExpression.class)) {
                 values.add(squeeze(parseColorToValues((UserOperatorExpression) e)));
             } else if (eClass.equals(DotConstantExpression.class)) {
@@ -297,7 +485,7 @@ public class ActionSchema {
             } else if (eClass.equals(TupleExpression.class)) {
                 values.addAll(parseColorToValues((TupleExpression) e));
             } else if (eClass.equals(AllExpression.class)) {
-                values.addAll(squeeze(parseColorToValues(((AllExpression) e))));
+                values.addAll(parseColorToValues(((AllExpression) e)));
             } else {
                 throw new RuntimeException("Unhandled expression type " + e);
             }
@@ -345,7 +533,23 @@ public class ActionSchema {
     private Expression_ColorLiteral parseColorToValues(DotConstantExpression expression) { // Color Literal
 
         var color = expression.getUserOperator();
-        return new Expression_ColorLiteral(color);
+        return new Expression_ColorLiteral(color, "dot_obj");
+    }
+
+    private Expression_Predecessor parseColorToValues(PredecessorExpression expression) {
+        var param = expression.getPredecessorExpression();
+
+        Parameter subExp = parseColorToValues((VariableExpression)param);
+
+        return new Expression_Predecessor(subExp);
+    }
+
+    private Expression_Successor parseColorToValues(SuccessorExpression expression) {
+        var param = expression.getSuccessorExpression();
+
+        Parameter subExp = parseColorToValues((VariableExpression)param);
+
+        return new Expression_Successor(subExp);
     }
 
     //endregion

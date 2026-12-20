@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<pnml xmlns="http://www.pnml.org/version-2009/grammar/pnml">
+    <net id="ComposedModel" type="http://www.pnml.org/version-2009/grammar/ptnet">
+        <name>
+            <text>ComposedModel</text>
+        </name>
+        <declaration>
+            <structure>
+                <declarations>
+                    <namedsort id="dot" name="dot">
+                        <dot/>
+                    </namedsort>
+                    <namedsort id="Voters" name="Voters">
+                        <cyclicenumeration>
+                            <feconstant id="Voters1" name="Voters"/>
+                            <feconstant id="Voters2" name="Voters"/>
+                            <feconstant id="Voters3" name="Voters"/>
+                            <feconstant id="Voters4" name="Voters"/>
+                            <feconstant id="Voters5" name="Voters"/>
+                            <feconstant id="Voters6" name="Voters"/>
+                            <feconstant id="Voters7" name="Voters"/>
+                            <feconstant id="Voters8" name="Voters"/>
+                            <feconstant id="Voters9" name="Voters"/>
+                            <feconstant id="Voters10" name="Voters"/>
+                        </cyclicenumeration>
+                    </namedsort>
+                    <variabledecl id="v" name="v">
+                        <usersort declaration="Voters"/>
+                    </variabledecl>
+                </declarations>
+            </structure>
+        </declaration>
+        <page id="page0">
+            <place id="ready">
+                <name>
+                    <text>ready</text>
+                    <graphics>
+                        <offset x="-7" y="-11"/>
+                    </graphics>
+                </name>
+                <graphics>
+                    <position x="390" y="120"/>
+                </graphics>
+                <type>
+                    <text>dot</text>
+                    <structure>
+                        <usersort declaration="dot"/>
+                    </structure>
+                </type>
+                <hlinitialMarking>
+                    <text>(1'dot)</text>
+                    <structure>
+                        <add>
+                            <subterm>
+                                <numberof>
+                                    <subterm>
+                                        <numberconstant value="1">
+                                            <positive/>
+                                        </numberconstant>
+                                    </subterm>
+                                    <subterm>
+                                        <useroperator declaration="dot"/>
+                                    </subterm>
+                                </numberof>
+                            </subterm>
+                        </add>
+                    </structure>
+                </hlinitialMarking>
+            </place>
+            <place id="voted_no">
+                <name>
+                    <text>voted_no</text>
+                    <graphics>
+                        <offset x="33" y="-28"/>
+                    </graphics>
+                </name>
+                <graphics>
+                    <position x="765" y="345"/>
+                </graphics>
+                <type>
+                    <text>Voters</text>
+                    <structure>
+                        <usersort declaration="Voters"/>
+                    </structure>
+                </type>
+            </place>
+            <place id="voted_yes">
+                <name>
+                    <text>voted_yes</text>
+                    <graphics>
+                        <offset x="34" y="-36"/>
+                    </graphics>
+                </name>
+                <graphics>
+                    <position x="45" y="345"/>
+                </graphics>
+                <type>
+                    <text>Voters</text>
+                    <structure>
+                        <usersort declaration="Voters"/>
+                    </structure>
+                </type>
+            </place>
+            <place id="voting">
+                <name>
+                    <text>voting</text>
+                    <graphics>
+                        <offset x="71" y="50"/>
+                    </graphics>
+                </name>
+                <graphics>
+                    <position x="390" y="345"/>
+                </graphics>
+                <type>
+                    <text>Voters</text>
+                    <structure>
+                        <usersort declaration="Voters"/>
+                    </structure>
+                </type>
+            </place>
+            <transition id="start">
+                <name>
+                    <graphics>
+                        <offset x="-5" y="35"/>
+                    </graphics>
+                    <text>start</text>
+                </name>
+                <graphics>
+                    <position x="390" y="210"/>
+                </graphics>
+            </transition>
+            <transition id="no">
+                <name>
+                    <graphics>
+                        <offset x="-5" y="35"/>
+                    </graphics>
+                    <text>no</text>
+                </name>
+                <graphics>
+                    <position x="615" y="345"/>
+                </graphics>
+            </transition>
+            <transition id="yes">
+                <name>
+                    <graphics>
+                        <offset x="-5" y="35"/>
+                    </graphics>
+                    <text>yes</text>
+                </name>
+                <graphics>
+                    <position x="180" y="345"/>
+                </graphics>
+            </transition>
+            <arc id="ready_to_start" source="ready" target="start" type="normal">
+                <hlinscription>
+                    <text>1'dot</text>
+                    <structure>
+                        <numberof>
+                            <subterm>
+                                <numberconstant value="1">
+                                    <positive/>
+                                </numberconstant>
+                            </subterm>
+                            <subterm>
+                                <dotconstant/>
+                            </subterm>
+                        </numberof>
+                    </structure>
+                </hlinscription>
+            </arc>
+            <arc id="voting_to_no" source="voting" target="no" type="normal">
+                <hlinscription>
+                    <text>1'v</text>
+                    <structure>
+                        <numberof>
+                            <subterm>
+                                <numberconstant value="1">
+                                    <positive/>
+                                </numberconstant>
+                            </subterm>
+                            <subterm>
+                                <variable refvariable="v"/>
+                            </subterm>
+                        </numberof>
+                    </structure>
+                </hlinscription>
+            </arc>
+            <arc id="voting_to_yes" source="voting" target="yes" type="normal">
+                <hlinscription>
+                    <text>1'v</text>
+                    <structure>
+                        <numberof>
+                            <subterm>
+                                <numberconstant value="1">
+                                    <positive/>
+                                </numberconstant>
+                            </subterm>
+                            <subterm>
+                                <variable refvariable="v"/>
+                            </subterm>
+                        </numberof>
+                    </structure>
+                </hlinscription>
+            </arc>
+            <arc id="start_to_voting" source="start" target="voting" type="normal">
+                <hlinscription>
+                    <text>1'Voters.all</text>
+                    <structure>
+                        <numberof>
+                            <subterm>
+                                <numberconstant value="1">
+                                    <positive/>
+                                </numberconstant>
+                            </subterm>
+                            <subterm>
+                                <all>
+                                    <usersort declaration="Voters"/>
+                                </all>
+                            </subterm>
+                        </numberof>
+                    </structure>
+                </hlinscription>
+            </arc>
+            <arc id="no_to_voted_no" source="no" target="voted_no" type="normal">
+                <hlinscription>
+                    <text>1'v</text>
+                    <structure>
+                        <numberof>
+                            <subterm>
+                                <numberconstant value="1">
+                                    <positive/>
+                                </numberconstant>
+                            </subterm>
+                            <subterm>
+                                <variable refvariable="v"/>
+                            </subterm>
+                        </numberof>
+                    </structure>
+                </hlinscription>
+            </arc>
+            <arc id="yes_to_voted_yes" source="yes" target="voted_yes" type="normal">
+                <hlinscription>
+                    <text>1'v</text>
+                    <structure>
+                        <numberof>
+                            <subterm>
+                                <numberconstant value="1">
+                                    <positive/>
+                                </numberconstant>
+                            </subterm>
+                            <subterm>
+                                <variable refvariable="v"/>
+                            </subterm>
+                        </numberof>
+                    </structure>
+                </hlinscription>
+            </arc>
+        </page>
+    </net>
+</pnml>
